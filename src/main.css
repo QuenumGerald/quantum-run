@@ -614,3 +614,19 @@ h2 {
     padding: 9px 11px;
   }
 }
+.next-status {
+  color: #a4aab7;
+  font-size: 13px;
+}
+.next-ready {
+  display: block;
+  width: 100%;
+  margin: 0 0 16px;
+  padding: 14px 18px;
+  border: 1px solid #536e59;
+  border-radius: 8px;
+  background: #24352c;
+  color: #b7efbd;
+  font-weight: 700;
+  text-align: left;
+}

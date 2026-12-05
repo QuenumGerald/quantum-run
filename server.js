@@ -151,11 +151,9 @@ app.post("/api/auth/login", (req, res) => {
         (user) => user.username?.toLowerCase() === identity.toLowerCase(),
       )
     )
-      return res
-        .status(409)
-        .json({
-          error: "Ce nom existe déjà. Utilise son code de synchronisation.",
-        });
+      return res.status(409).json({
+        error: "Ce nom existe déjà. Utilise son code de synchronisation.",
+      });
     const token = `QR-${randomBytes(24).toString("base64url")}`;
     const user = {
       username: identity,
@@ -307,100 +305,136 @@ app.post("/api/code-lab/generate", async (req, res) => {
     objective: missing.objective,
     hint: missing.hint,
   };
+  const history = Array.isArray(req.body?.previousExercises)
+    ? req.body.previousExercises.slice(-30).map((item) => ({
+        title: typeof item?.title === "string" ? item.title.slice(0, 160) : "",
+        objective:
+          typeof item?.objective === "string"
+            ? item.objective.slice(0, 400)
+            : "",
+      }))
+    : [];
   if (process.env.GMI_API_KEY) {
-    try {
-      const content = await codeLabCompletion(
-        [
-          {
-            role: "system",
-            content:
-              "Tu crées un exercice pédagogique de programmation C basé sur la fonction Linux fournie. Réponds uniquement en JSON avec les champs title, lesson, objective, hint, initialCode, solutionCode, testCode. Écris en français. initialCode contient une fonction C incomplète à compléter. solutionCode contient cette même fonction complétée, sans inclure main. Conserve exactement son nom et sa signature. testCode contient uniquement int main(void) avec au moins deux assert de comportements différents ; il doit réussir avec solutionCode et échouer avec initialCode. La structure list_head, assert, READ_ONCE, WRITE_ONCE, __list_add et __list_del_entry sont déjà définis. Pour list_move, list_add est également défini. Pas de includes, pas de fonctions auxiliaires, pas de code Markdown. Limite chaque champ à 3000 caractères.",
-          },
-          {
-            role: "user",
-            content: JSON.stringify({
-              fonction_linux: next.solution,
-              notion: next.lesson,
-              exercice_precedent: String(req.body?.previousTitle || "").slice(
-                0,
-                200,
-              ),
-            }),
-          },
-        ],
-        true,
-        2800,
-        process.env.GMI_GENERATION_MODEL ||
-          process.env.GMI_MODEL ||
-          "google/gemini-3.5-flash-lite",
-      );
-      const parsed = parseJson(content);
-      const fields = [
-        "title",
-        "lesson",
-        "objective",
-        "hint",
-        "initialCode",
-        "solutionCode",
-        "testCode",
-      ];
-      if (
-        fields.some(
-          (key) =>
-            typeof parsed[key] !== "string" ||
-            !parsed[key].trim() ||
-            parsed[key].length > 3000,
-        )
-      )
-        throw new Error("Exercice incomplet.");
-      const functionName = next.solution.match(
-        /\b([A-Za-z_][A-Za-z_0-9]*)\s*\(/,
-      )?.[1];
-      if (
-        !functionName ||
-        !parsed.initialCode.includes(functionName) ||
-        !parsed.solutionCode.includes(functionName) ||
-        !new RegExp(`\\b${functionName}\\s*\\(`).test(parsed.testCode) ||
-        !/\bmain\s*\(/.test(parsed.testCode) ||
-        (parsed.testCode.match(/\bassert\s*\(/g) || []).length < 2
-      )
-        throw new Error("L’exercice ne respecte pas le format attendu.");
-      const candidate = {
-        ...exercise,
-        variantVersion: 3,
-        title: parsed.title.trim(),
-        lesson: parsed.lesson.trim(),
-        objective: parsed.objective.trim(),
-        hint: parsed.hint.trim(),
-        initialCode: parsed.initialCode,
-        solution: parsed.solutionCode,
-        test: parsed.testCode,
-      };
-      const solved = await runSandbox(
-        candidate,
-        candidate.solution,
-        candidate.test,
-      );
-      if (solved.status !== 200 || !solved.success)
-        throw new Error("La solution générée ne passe pas ses tests.");
-      const unsolved = await runSandbox(
-        candidate,
-        candidate.initialCode,
-        candidate.test,
-      );
-      if (unsolved.status !== 200 || unsolved.success)
-        throw new Error(
-          "Le code initial ne produit pas un exercice vérifiable.",
+    let previousAttempt = null;
+    let validationError = "";
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const content = await codeLabCompletion(
+          [
+            {
+              role: "system",
+              content:
+                "Tu crées un nouvel exercice de programmation C inspiré du code Linux fourni. Évite de répéter les exercices précédents. Tu peux demander une nouvelle fonction qui manipule une liste chaînée, par exemple compter, rechercher, parcourir ou vérifier une propriété, ou explorer une autre partie de la fonction Linux. Réponds uniquement en JSON avec title, lesson, objective, hint, initialCode, solutionCode et testCode. Écris en français. initialCode contient une fonction C incomplète à compléter. solutionCode contient la même fonction complétée avec le même nom et la même signature, sans main. testCode contient uniquement int main(void), appelle la fonction créée et utilise au moins deux assert testant des cas différents ; il doit réussir avec solutionCode et échouer avec initialCode. La structure list_head, assert, READ_ONCE, WRITE_ONCE, __list_add, __list_del_entry, INIT_LIST_HEAD, list_add, list_add_tail, list_empty, list_del_init et list_move sont déjà définis, sauf la fonction que tu écris toi-même. Ne redéfinis aucune autre fonction fournie. Pas de includes, pas de fonctions auxiliaires et pas de Markdown. Limite chaque champ à 3000 caractères.",
+            },
+            {
+              role: "user",
+              content: JSON.stringify({
+                fonction_linux: next.solution,
+                notion: next.lesson,
+                exercices_precedents: history,
+                tentative_a_corriger: previousAttempt,
+                erreur_a_corriger: validationError,
+                exercice_precedent: String(req.body?.previousTitle || "").slice(
+                  0,
+                  200,
+                ),
+              }),
+            },
+          ],
+          true,
+          2800,
+          process.env.GMI_GENERATION_MODEL ||
+            process.env.GMI_MODEL ||
+            "google/gemini-3.5-flash-lite",
         );
-      const generated = loadGenerated();
-      generated[candidate.id] = candidate;
-      saveGenerated(generated);
-      return res.json({
-        exercise: publicExercise(candidate),
-        source: "GMI Cloud",
-      });
-    } catch (error) {
-      console.warn("Génération GMI indisponible:", error.message);
+        const parsed = parseJson(content);
+        previousAttempt = parsed;
+        const fields = [
+          "title",
+          "lesson",
+          "objective",
+          "hint",
+          "initialCode",
+          "solutionCode",
+          "testCode",
+        ];
+        if (
+          fields.some(
+            (key) =>
+              typeof parsed[key] !== "string" ||
+              !parsed[key].trim() ||
+              parsed[key].length > 3000,
+          )
+        )
+          throw new Error("Exercice incomplet.");
+        const normalize = (value) => value.trim().toLocaleLowerCase("fr");
+        if (
+          history.some(
+            (item) =>
+              item.title &&
+              item.objective &&
+              normalize(item.title) === normalize(parsed.title) &&
+              normalize(item.objective) === normalize(parsed.objective),
+          )
+        ) {
+          throw new Error(
+            "Cet exercice figure déjà dans l’historique ; propose un défi différent.",
+          );
+        }
+        const functionName = parsed.solutionCode.match(
+          /(?:^|\n)\s*(?:static\s+)?(?:inline\s+)?(?:const\s+)?(?:void|int|long|short|unsigned(?:\s+int)?|size_t|bool|struct\s+list_head)\s*\**\s*([A-Za-z_][A-Za-z_0-9]*)\s*\(/,
+        )?.[1];
+        if (
+          !functionName ||
+          !parsed.initialCode.includes(functionName) ||
+          !parsed.solutionCode.includes(functionName) ||
+          !new RegExp(`\\b${functionName}\\s*\\(`).test(parsed.testCode) ||
+          !/\bmain\s*\(/.test(parsed.testCode) ||
+          (parsed.testCode.match(/\bassert\s*\(/g) || []).length < 2
+        )
+          throw new Error("L’exercice ne respecte pas le format attendu.");
+        const candidate = {
+          ...exercise,
+          variantVersion: 3,
+          title: parsed.title.trim(),
+          lesson: parsed.lesson.trim(),
+          objective: parsed.objective.trim(),
+          hint: parsed.hint.trim(),
+          initialCode: parsed.initialCode,
+          solution: parsed.solutionCode,
+          test: parsed.testCode,
+        };
+        const solved = await runSandbox(
+          candidate,
+          candidate.solution,
+          candidate.test,
+        );
+        if (solved.status !== 200 || !solved.success)
+          throw new Error(
+            "La solution générée ne passe pas ses tests : " +
+              (solved.error || solved.output || "").slice(0, 1000),
+          );
+        const unsolved = await runSandbox(
+          candidate,
+          candidate.initialCode,
+          candidate.test,
+        );
+        if (unsolved.status !== 200 || unsolved.success)
+          throw new Error(
+            "Le code initial ne produit pas un exercice vérifiable.",
+          );
+        const generated = loadGenerated();
+        generated[candidate.id] = candidate;
+        saveGenerated(generated);
+        return res.json({
+          exercise: publicExercise(candidate),
+          source: "GMI Cloud",
+        });
+      } catch (error) {
+        console.warn("Génération GMI indisponible:", error.message);
+        validationError = error.message.slice(0, 1000);
+        if (/statut (401|403)/.test(error.message)) break;
+      }
     }
   }
   return res.json({ exercise, source: "Parcours intégré" });
@@ -419,11 +453,9 @@ app.post("/api/code-lab/review", async (req, res) => {
       .status(400)
       .json({ error: "Exercice inconnu ou code invalide." });
   if (!process.env.GMI_API_KEY)
-    return res
-      .status(503)
-      .json({
-        error: "Configure GMI_API_KEY sur le serveur pour utiliser le mentor.",
-      });
+    return res.status(503).json({
+      error: "Configure GMI_API_KEY sur le serveur pour utiliser le mentor.",
+    });
   try {
     const content = await codeLabCompletion(
       [
@@ -476,11 +508,9 @@ app.post("/api/code-lab/chat", async (req, res) => {
   )
     return res.status(400).json({ error: "Question ou exercice invalide." });
   if (!process.env.GMI_API_KEY)
-    return res
-      .status(503)
-      .json({
-        error: "Configure GMI_API_KEY sur le serveur pour utiliser le mentor.",
-      });
+    return res.status(503).json({
+      error: "Configure GMI_API_KEY sur le serveur pour utiliser le mentor.",
+    });
   try {
     const reply = await codeLabCompletion([
       {
@@ -622,17 +652,15 @@ app.post("/api/code-lab/run", async (req, res) => {
   const test = legacy ? "int main(void) { return 0; }" : exercise.test;
   const result = await runSandbox(exercise, code, test, res);
   if (res.destroyed || res.headersSent) return;
-  return res
-    .status(result.status)
-    .json(
-      result.error
-        ? { error: result.error }
-        : {
-            success: result.success,
-            compiledOnly: Boolean(legacy),
-            output: result.output,
-          },
-    );
+  return res.status(result.status).json(
+    result.error
+      ? { error: result.error }
+      : {
+          success: result.success,
+          compiledOnly: Boolean(legacy),
+          output: result.output,
+        },
+  );
 });
 app.get("/api/health", (req, res) =>
   res.json({ status: "ok", hasGmiKey: Boolean(process.env.GMI_API_KEY) }),

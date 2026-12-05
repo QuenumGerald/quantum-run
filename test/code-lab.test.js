@@ -16,6 +16,8 @@ fs.writeFileSync(
 const realFetch = global.fetch;
 let upstreamCalls = 0;
 let invalidGeneratedExercise = false;
+let generateDifferentFunction = false;
+let lastHistory = [];
 global.fetch = async (url, options) => {
   if (!String(url).startsWith("https://api.gmi-serving.com/"))
     return realFetch(url, options);
@@ -23,22 +25,36 @@ global.fetch = async (url, options) => {
   const request = JSON.parse(options.body);
   const system = request.messages[0].content;
   let content = "Le pointeur fait référence à la tête de liste.";
-  if (system.includes("crées un exercice")) {
+  if (system.includes("crées un nouvel exercice")) {
     const requestBody = JSON.parse(request.messages[1].content);
+    lastHistory = requestBody.exercices_precedents;
     const exercise = exercises.find(
       (item) => item.solution === requestBody.fonction_linux,
     );
-    content = JSON.stringify({
-      title: exercise.title,
-      lesson: exercise.lesson,
-      objective: exercise.objective,
-      hint: exercise.hint,
-      initialCode: invalidGeneratedExercise
-        ? exercise.solution
-        : exercise.initialCode,
-      solutionCode: exercise.solution,
-      testCode: exercise.test.replace("puts(", "assert(1); puts("),
-    });
+    content = generateDifferentFunction
+      ? JSON.stringify({
+          title: "Compter les éléments",
+          lesson: "Une liste circulaire se parcourt jusqu’à sa tête.",
+          objective: "Compte les éléments de la liste.",
+          hint: "Avance jusqu’à retrouver la tête.",
+          initialCode:
+            "int list_count(struct list_head *head) { (void)head; return 0; }",
+          solutionCode:
+            "int list_count(struct list_head *head) { int n = 0; struct list_head *p = head->next; while (p != head) { n++; p = p->next; } return n; }",
+          testCode:
+            "int main(void) { struct list_head h, item; h.next = &h; h.prev = &h; assert(list_count(&h) == 0); h.next = &item; h.prev = &item; item.next = &h; item.prev = &h; assert(list_count(&h) == 1); return 0; }",
+        })
+      : JSON.stringify({
+          title: exercise.title,
+          lesson: exercise.lesson,
+          objective: exercise.objective,
+          hint: exercise.hint,
+          initialCode: invalidGeneratedExercise
+            ? exercise.solution
+            : exercise.initialCode,
+          solutionCode: exercise.solution,
+          testCode: exercise.test.replace("puts(", "assert(1); puts("),
+        });
   } else if (system.includes("Évalue la réponse"))
     content = JSON.stringify({ correct: true, feedback: "Bien joué." });
   return new Response(JSON.stringify({ choices: [{ message: { content } }] }), {
@@ -205,6 +221,34 @@ test("le catalogue cache les solutions et les variantes restent associées aux t
     ).status,
     400,
   );
+  generateDifferentFunction = true;
+  const history = [
+    { title: "Initialiser une liste", objective: "Initialiser les pointeurs" },
+  ];
+  const firstNew = await post("/api/code-lab/generate", {
+    phase: 1,
+    previousExercises: history,
+  });
+  const secondNew = await post("/api/code-lab/generate", {
+    phase: 1,
+    previousExercises: history,
+  });
+  assert.equal(firstNew.data.source, "GMI Cloud");
+  assert.notEqual(firstNew.data.exercise.id, secondNew.data.exercise.id);
+  assert.deepEqual(lastHistory, history);
+  const newSolution = await realFetch(
+    base + "/api/code-lab/solution/" + firstNew.data.exercise.id,
+  );
+  const newCode = (await newSolution.json()).solution;
+  assert.match(newCode, /list_count/);
+  const execution = await post("/api/code-lab/run", {
+    exerciseId: firstNew.data.exercise.id,
+    baseId: "init",
+    variantVersion: 3,
+    code: newCode,
+  });
+  assert.equal(execution.data.success, true);
+  generateDifferentFunction = false;
   invalidGeneratedExercise = true;
   const invalid = await post("/api/code-lab/generate", { previousId: "init" });
   assert.equal(invalid.data.source, "Parcours intégré");

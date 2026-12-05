@@ -23,7 +23,9 @@ L’application est accessible sur `http://localhost:3000`. Pour développer l�
 
 ## Génération et exécution
 
-GMI produit un énoncé, un code de départ, une solution et des tests à partir d’une fonction Linux. Avant de proposer cet exercice, le serveur vérifie que la solution passe ses tests et que le code initial échoue. Si GMI est indisponible ou que la vérification échoue, l’application prépare une variante du parcours intégré. Les exercices générés et leurs tests sont sauvegardés sur le serveur pour rester utilisables après son redémarrage.
+Le parcours propose six thèmes et ne limite pas le nombre d’exercices : après une réussite, un nouveau défi est préparé automatiquement, et le bouton de génération permet d’en demander d’autres. GMI peut créer de nouvelles fonctions de manipulation de listes à partir du code Linux, en tenant compte des exercices récents.
+
+GMI produit un énoncé, un code de départ, une solution et des tests. Avant de proposer l’exercice, le serveur vérifie que la solution passe ses tests et que le code initial échoue. Si GMI est indisponible ou que la vérification échoue après une nouvelle tentative, l’application prépare une variante du parcours intégré, susceptible de revenir plusieurs fois. Les exercices générés et leurs tests sont sauvegardés sur le serveur pour rester utilisables après son redémarrage.
 
 Le code est compilé et exécuté dans un conteneur sans réseau, sans accès en écriture au système de fichiers de l’hôte, avec un utilisateur non privilégié et des limites de temps et de ressources. Les conteneurs nécessitent un serveur ayant accès à Docker et à l’image `gcc:14`. Les environnements serverless sans Docker ne peuvent pas exécuter les exercices.
 

@@ -165,12 +165,39 @@ const holes = {
     },
   ],
 };
-const header = `#include <assert.h>\n#include <stdio.h>\nstruct list_head { struct list_head *next, *prev; };\n#define WRITE_ONCE(x, v) ((x) = (v))\n#define READ_ONCE(x) (x)\nstatic inline void __list_add(struct list_head *entry, struct list_head *prev, struct list_head *next) { next->prev = entry; entry->next = next; entry->prev = prev; prev->next = entry; }\nstatic inline void __list_del_entry(struct list_head *entry) { entry->prev->next = entry->next; entry->next->prev = entry->prev; }\n`;
+const header = `#include <assert.h>\n#include <stdio.h>\n#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\nstruct list_head { struct list_head *next, *prev; };\n#define WRITE_ONCE(x, v) ((x) = (v))\n#define READ_ONCE(x) (x)\n`;
 function harness(exercise) {
-  return (exercise.baseId || exercise.id) === "move"
-    ? header +
-        "static inline void list_add(struct list_head *entry, struct list_head *head) { __list_add(entry, head, head->next); }\n"
-    : header;
+  const helpers = {
+    __list_add:
+      "static inline void __list_add(struct list_head *entry, struct list_head *prev, struct list_head *next) { next->prev = entry; entry->next = next; entry->prev = prev; prev->next = entry; }",
+    __list_del_entry:
+      "static inline void __list_del_entry(struct list_head *entry) { entry->prev->next = entry->next; entry->next->prev = entry->prev; }",
+    INIT_LIST_HEAD:
+      "static inline void INIT_LIST_HEAD(struct list_head *head) { WRITE_ONCE(head->next, head); WRITE_ONCE(head->prev, head); }",
+    list_add:
+      "static inline void list_add(struct list_head *entry, struct list_head *head) { entry->next = head->next; entry->prev = head; head->next->prev = entry; head->next = entry; }",
+    list_add_tail:
+      "static inline void list_add_tail(struct list_head *entry, struct list_head *head) { entry->prev = head->prev; entry->next = head; head->prev->next = entry; head->prev = entry; }",
+    list_empty:
+      "static inline int list_empty(const struct list_head *head) { return READ_ONCE(head->next) == head; }",
+    list_del_init:
+      "static inline void list_del_init(struct list_head *entry) { entry->prev->next = entry->next; entry->next->prev = entry->prev; WRITE_ONCE(entry->next, entry); WRITE_ONCE(entry->prev, entry); }",
+    list_move:
+      "static inline void list_move(struct list_head *entry, struct list_head *head) { entry->prev->next = entry->next; entry->next->prev = entry->prev; entry->next = head->next; entry->prev = head; head->next->prev = entry; head->next = entry; }",
+  };
+  const source = exercise.solution || "";
+  return (
+    header +
+    Object.entries(helpers)
+      .filter(
+        ([name]) =>
+          !new RegExp(
+            `(?:^|\\n)\\s*(?:static\\s+)?(?:inline\\s+)?(?:void|int|bool)\\s+${name}\\s*\\(`,
+          ).test(source),
+      )
+      .map(([, implementation]) => `${implementation}\n`)
+      .join("")
+  );
 }
 function publicExercise(exercise) {
   const { solution, test, ...result } = exercise;

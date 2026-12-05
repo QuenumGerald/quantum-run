@@ -78,6 +78,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [running, setRunning] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [nextReady, setNextReady] = useState(null);
   const [account, setAccount] = useState(null);
   const [accountInput, setAccountInput] = useState("");
   const [accountOpen, setAccountOpen] = useState(false);
@@ -187,6 +188,7 @@ export default function App() {
       accountEpoch.current += 1;
       applyProgress(chosen || emptyProgress());
       setAccount({ username: user.username, syncKey: user.syncKey });
+      setNextReady(null);
       try {
         localStorage.setItem(sessionKey, user.syncKey);
       } catch {
@@ -236,6 +238,7 @@ export default function App() {
     setAccount(null);
     applyProgress(loadProgress() || emptyProgress());
     setChat([]);
+    setNextReady(null);
     setAccountStatus("Déconnecté.");
   }
 
@@ -290,6 +293,7 @@ export default function App() {
   }
   function selectExercise(id) {
     setSelectedId(id);
+    setNextReady((current) => (current?.id === id ? null : current));
     setFeedback("");
     setConsoleOutput("");
     setHint(false);
@@ -303,6 +307,10 @@ export default function App() {
         previousId: from.id,
         previousBaseId: from.baseId,
         previousTitle: from.title,
+        previousExercises: exercises.slice(-30).map((item) => ({
+          title: item.title,
+          objective: item.objective,
+        })),
         phase,
       });
       if (epoch !== accountEpoch.current) return;
@@ -320,6 +328,12 @@ export default function App() {
             ? "Exercice préparé avec GMI Cloud."
             : "Exercice préparé à partir du parcours intégré.",
         );
+      } else if (!open) {
+        setNextReady({
+          fromId: from.id,
+          id: result.exercise.id,
+          title: result.exercise.title,
+        });
       }
     } catch (error) {
       if (epoch === accountEpoch.current) setFeedback(error.message);
@@ -568,11 +582,11 @@ export default function App() {
           </div>
           <div className="course-progress">
             <span>
-              {donePhases.size} / {catalog.length} étapes
+              {donePhases.size} / {catalog.length} thèmes explorés
             </span>
             <progress max={catalog.length || 6} value={donePhases.size} />
           </div>
-          <div className="side-heading lessons-heading">ÉTAPES</div>
+          <div className="side-heading lessons-heading">THÈMES</div>
           {catalog.map((item, index) => (
             <button
               key={item.id}
@@ -622,14 +636,16 @@ export default function App() {
                 ÉTAPE {exercise.phase || "—"} <span>•</span> C · +16 XP
               </div>
               <h1>{exercise.title}</h1>
-              <p>Comprendre une fonction utilisée dans le noyau Linux.</p>
+              <p>
+                Entraîne-toi avec des exercices générés à partir du noyau Linux.
+              </p>
             </div>
             <span className="level">
               {exercise.difficulty || "Fondamentaux"}
             </span>
           </div>
           <div className="mobile-progress">
-            {donePhases.size} / {catalog.length} étapes ·{" "}
+            {donePhases.size} / {catalog.length} thèmes ·{" "}
             {completed.length * 16} XP · {rank(completed.length)}
           </div>
           <div className="mobile-exercises">
@@ -669,6 +685,19 @@ export default function App() {
               Suivant →
             </button>
           </div>
+          {generating && (
+            <p className="next-status" role="status">
+              Préparation d’un nouvel exercice…
+            </p>
+          )}
+          {nextReady?.fromId === exercise.id && (
+            <button
+              className="next-ready"
+              onClick={() => selectExercise(nextReady.id)}
+            >
+              Prochain exercice prêt : {nextReady.title} →
+            </button>
+          )}
           <div className="panels">
             <section className="instructions">
               <div className="panel-heading">L’exercice</div>
@@ -692,7 +721,10 @@ export default function App() {
                 Voir la source Linux v6.12 ↗
               </a>
               <p className="source-note">
-                Extrait adapté de <code>include/linux/list.h</code> · GPL-2.0
+                {exercise.variantVersion === 3
+                  ? "Inspiré de "
+                  : "Extrait adapté de "}
+                <code>include/linux/list.h</code> · GPL-2.0
               </p>
             </section>
             <section className="editor-panel">
