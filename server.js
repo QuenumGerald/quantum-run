@@ -962,6 +962,39 @@ app.post('/api/transmute', (req, res) => {
   }
 });
 
+// Mentor pour l'exercice de listes chaînées du noyau Linux.
+app.post('/api/code-lab/review', async (req, res) => {
+  const { code } = req.body || {};
+  if (typeof code !== 'string' || !code.trim() || code.length > 12000) {
+    return res.status(400).json({ error: 'Le code doit contenir entre 1 et 12 000 caractères.' });
+  }
+  if (!process.env.GMI_API_KEY) {
+    return res.status(503).json({ error: 'Configure GMI_API_KEY sur le serveur pour utiliser le mentor.' });
+  }
+  try {
+    const response = await fetch('https://api.gmi-serving.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.GMI_API_KEY}` },
+      signal: AbortSignal.timeout(30000),
+      body: JSON.stringify({
+        model: process.env.GMI_MODEL || 'deepseek-ai/DeepSeek-V4-Pro',
+        messages: [
+          { role: 'system', content: 'Tu es un mentor de programmation C. Réponds en français, brièvement et avec bienveillance. Exercice basé sur INIT_LIST_HEAD dans Linux v6.12 : une liste vide doit initialiser next et prev à list avec WRITE_ONCE. Examine le code fourni, indique si les deux pointeurs sont correctement initialisés et explique pourquoi. Si le code est incorrect, donne un indice sans révéler directement la solution. Tu analyses le texte sans exécuter ni compiler le code.' },
+          { role: 'user', content: code },
+        ],
+        max_tokens: 400,
+      }),
+    });
+    if (!response.ok) return res.status(502).json({ error: `Le service GMI a répondu avec le statut ${response.status}. Vérifie la clé et le modèle configuré.` });
+    const result = await response.json();
+    const feedback = result.choices?.[0]?.message?.content;
+    if (!feedback) return res.status(502).json({ error: 'Le service GMI n’a pas renvoyé de réponse.' });
+    return res.json({ feedback });
+  } catch (error) {
+    return res.status(502).json({ error: 'Impossible de contacter GMI Cloud. Réessaie dans un instant.' });
+  }
+});
+
 // SPA Fallback
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api')) return next();
