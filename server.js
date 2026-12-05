@@ -4,6 +4,7 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const vm = require('vm');
+const { randomUUID } = require('crypto');
 const fs = require('fs');
 
 const app = express();
@@ -962,36 +963,68 @@ app.post('/api/transmute', (req, res) => {
   }
 });
 
-// Mentor pour l'exercice de listes chaînées du noyau Linux.
-app.post('/api/code-lab/review', async (req, res) => {
-  const { code } = req.body || {};
-  if (typeof code !== 'string' || !code.trim() || code.length > 12000) {
-    return res.status(400).json({ error: 'Le code doit contenir entre 1 et 12 000 caractères.' });
-  }
-  if (!process.env.GMI_API_KEY) {
-    return res.status(503).json({ error: 'Configure GMI_API_KEY sur le serveur pour utiliser le mentor.' });
-  }
+// Exercices ancrés dans les fonctions de include/linux/list.h (Linux v6.12).
+const linuxExercises = [
+  { id: 'init', title: 'Initialiser une liste', lesson: 'Une liste vide pointe vers sa propre tête dans les deux sens.', objective: 'Complète l’initialisation du pointeur prev avec WRITE_ONCE.', hint: 'Inspire-toi de la ligne qui initialise next.', initialCode: 'static inline void INIT_LIST_HEAD(struct list_head *list)\n{\n    WRITE_ONCE(list->next, list);\n    // Initialise prev ici.\n}', sourceCode: 'static inline void INIT_LIST_HEAD(struct list_head *list)\n{\n    WRITE_ONCE(list->next, list);\n    WRITE_ONCE(list->prev, list);\n}', sourceUrl: 'https://github.com/torvalds/linux/blob/v6.12/include/linux/list.h#L27-L38' },
+  { id: 'delete', title: 'Relier les voisins', lesson: 'Supprimer un élément implique de relier ses voisins entre eux.', objective: 'Complète la mise à jour du pointeur prev du nœud next.', hint: 'Le précédent de next doit devenir prev.', initialCode: 'static inline void __list_del(struct list_head *prev, struct list_head *next)\n{\n    // Mets à jour le pointeur prev de next.\n    WRITE_ONCE(prev->next, next);\n}', sourceCode: 'static inline void __list_del(struct list_head * prev, struct list_head * next)\n{\n    next->prev = prev;\n    WRITE_ONCE(prev->next, next);\n}', sourceUrl: 'https://github.com/torvalds/linux/blob/v6.12/include/linux/list.h#L186-L199' },
+  { id: 'move', title: 'Déplacer un élément', lesson: 'Déplacer une entrée nécessite de la retirer de sa liste puis de l’ajouter à une autre.', objective: 'Complète la fonction en ajoutant list en tête de la liste head.', hint: 'Utilise list_add avec l’entrée puis la tête.', initialCode: 'static inline void list_move(struct list_head *list, struct list_head *head)\n{\n    __list_del_entry(list);\n    // Ajoute list à head.\n}', sourceCode: 'static inline void list_move(struct list_head *list, struct list_head *head)\n{\n    __list_del_entry(list);\n    list_add(list, head);\n}', sourceUrl: 'https://github.com/torvalds/linux/blob/v6.12/include/linux/list.h#L291-L300' },
+];
+
+async function codeLabCompletion(messages) {
+  const response = await fetch('https://api.gmi-serving.com/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.GMI_API_KEY}` },
+    signal: AbortSignal.timeout(30000),
+    body: JSON.stringify({ model: process.env.GMI_MODEL || 'deepseek-ai/DeepSeek-V4-Pro', messages, max_tokens: 700 }),
+  });
+  if (!response.ok) throw new Error(`Le service GMI a répondu avec le statut ${response.status}. Vérifie la clé et le modèle.`);
+  const result = await response.json();
+  const content = result.choices?.[0]?.message?.content;
+  if (!content) throw new Error('Le service GMI n’a pas renvoyé de réponse.');
+  return content;
+}
+
+app.get('/api/code-lab/exercises', (req, res) => {
+  res.json({ exercises: linuxExercises.map(({ sourceCode, ...exercise }) => exercise) });
+});
+
+app.post('/api/code-lab/generate', async (req, res) => {
+  const previous = linuxExercises.findIndex(exercise => exercise.id === req.body?.previousId || exercise.id === req.body?.previousBaseId);
+  const next = linuxExercises[(previous + 1) % linuxExercises.length];
+  const { sourceCode, ...exercise } = next;
+  if (!process.env.GMI_API_KEY) return res.json({ exercise, source: 'Parcours intégré' });
   try {
-    const response = await fetch('https://api.gmi-serving.com/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.GMI_API_KEY}` },
-      signal: AbortSignal.timeout(30000),
-      body: JSON.stringify({
-        model: process.env.GMI_MODEL || 'deepseek-ai/DeepSeek-V4-Pro',
-        messages: [
-          { role: 'system', content: 'Tu es un mentor de programmation C. Réponds en français, brièvement et avec bienveillance. Exercice basé sur INIT_LIST_HEAD dans Linux v6.12 : une liste vide doit initialiser next et prev à list avec WRITE_ONCE. Examine le code fourni, indique si les deux pointeurs sont correctement initialisés et explique pourquoi. Si le code est incorrect, donne un indice sans révéler directement la solution. Tu analyses le texte sans exécuter ni compiler le code.' },
-          { role: 'user', content: code },
-        ],
-        max_tokens: 400,
-      }),
-    });
-    if (!response.ok) return res.status(502).json({ error: `Le service GMI a répondu avec le statut ${response.status}. Vérifie la clé et le modèle configuré.` });
-    const result = await response.json();
-    const feedback = result.choices?.[0]?.message?.content;
-    if (!feedback) return res.status(502).json({ error: 'Le service GMI n’a pas renvoyé de réponse.' });
-    return res.json({ feedback });
+    const content = await codeLabCompletion([
+      { role: 'system', content: 'Tu rédiges un exercice concis en français pour apprendre le code C. Réponds uniquement en JSON avec les champs title, lesson, objective et hint. Ajoute un champ initialCode contenant un exercice C à trous fondé sur la fonction source fournie, sans inclure sa solution complète. Crée un défi de compréhension cohérent avec cette fonction. Ne révèle pas la solution dans l’indice. Ne prétends pas que les portions modifiées sont du code original.' },
+      { role: 'user', content: JSON.stringify({ lesson: next.lesson, objective: next.objective, hint: next.hint, code_original: next.sourceCode, exercice_precedent: req.body?.previousTitle || '' }) },
+    ]);
+    const parsed = JSON.parse(content.replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, ''));
+    for (const key of ['title', 'lesson', 'objective', 'hint', 'initialCode']) {
+      if (typeof parsed[key] !== 'string' || !parsed[key].trim() || parsed[key].length > (key === 'initialCode' ? 5000 : 500)) throw new Error('Réponse invalide');
+    }
+    res.json({ exercise: { ...exercise, id: randomUUID(), baseId: next.id, title: parsed.title, lesson: parsed.lesson, objective: parsed.objective, hint: parsed.hint, initialCode: parsed.initialCode }, source: 'GMI Cloud' });
   } catch (error) {
-    return res.status(502).json({ error: 'Impossible de contacter GMI Cloud. Réessaie dans un instant.' });
+    res.json({ exercise, source: 'Parcours intégré' });
+  }
+});
+
+app.post('/api/code-lab/review', async (req, res) => {
+  const { code, exerciseId, baseId, objective } = req.body || {};
+  const exercise = linuxExercises.find(item => item.id === (baseId || exerciseId));
+  if (!exercise || typeof code !== 'string' || !code.trim() || code.length > 12000) {
+    return res.status(400).json({ error: 'Exercice inconnu ou code invalide.' });
+  }
+  if (!process.env.GMI_API_KEY) return res.status(503).json({ error: 'Configure GMI_API_KEY sur le serveur pour utiliser le mentor.' });
+  try {
+    const content = await codeLabCompletion([
+      { role: 'system', content: 'Tu es un mentor C. Compare la réponse de l’élève au code source et à la consigne. Accepte les variantes C équivalentes. Réponds exclusivement en JSON : {"correct": true ou false, "feedback": "retour court en français"}. Ne donne pas la solution en cas d’erreur. Tu analyses le texte sans l’exécuter ni le compiler.' },
+      { role: 'user', content: JSON.stringify({ objective: typeof objective === 'string' && objective.length <= 500 ? objective : exercise.objective, source: exercise.sourceCode, answer: code }) },
+    ]);
+    const result = JSON.parse(content.replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, ''));
+    if (typeof result.correct !== 'boolean' || typeof result.feedback !== 'string' || !result.feedback.trim()) throw new Error('Réponse invalide');
+    res.json({ correct: result.correct, feedback: result.feedback });
+  } catch (error) {
+    res.status(502).json({ error: error.message || 'Impossible de contacter GMI Cloud.' });
   }
 });
 
