@@ -5,6 +5,7 @@ const cors = require('cors');
 const path = require('path');
 const vm = require('vm');
 const { randomUUID } = require('crypto');
+const { spawn } = require('child_process');
 const fs = require('fs');
 
 const app = express();
@@ -458,9 +459,9 @@ const QUESTS = [
 
 // REGISTRE DES QUÊTES DYNAMIQUES & COMPTES
 const generatedQuests = new Map();
-const USERS_FILE = (process.env.VERCEL || process.env.TMPDIR)
+const USERS_FILE = process.env.QUANTUM_USERS_FILE || ((process.env.VERCEL || process.env.TMPDIR)
   ? path.join('/tmp', 'data_users.json')
-  : path.join(__dirname, 'data_users.json');
+  : path.join(__dirname, 'data_users.json'));
 
 function loadUsersData() {
   try {
@@ -532,7 +533,7 @@ app.post('/api/auth/login', (req, res) => {
 
 // Sauvegarde de progression
 app.post('/api/user/save-progress', (req, res) => {
-  const { username, clearedQuests, gold, currentQuestId, userCodes } = req.body || {};
+  const { username, clearedQuests, gold, currentQuestId, userCodes, codeLabProgress } = req.body || {};
   if (!username || !username.trim()) {
     return res.status(400).json({ error: "Utilisateur inconnu." });
   }
@@ -566,6 +567,9 @@ app.post('/api/user/save-progress', (req, res) => {
   }
   if (userCodes && typeof userCodes === 'object') {
     users[cleanName].userCodes = { ...(users[cleanName].userCodes || {}), ...userCodes };
+  }
+  if (codeLabProgress && typeof codeLabProgress === 'object' && Array.isArray(codeLabProgress.exercises) && Array.isArray(codeLabProgress.completed)) {
+    users[cleanName].codeLabProgress = codeLabProgress;
   }
   users[cleanName].updatedAt = new Date().toISOString();
 
@@ -1026,6 +1030,68 @@ app.post('/api/code-lab/review', async (req, res) => {
   } catch (error) {
     res.status(502).json({ error: error.message || 'Impossible de contacter GMI Cloud.' });
   }
+});
+
+app.post('/api/code-lab/chat', async (req, res) => {
+  const { message, code, baseId, exerciseId, objective } = req.body || {};
+  const exercise = linuxExercises.find(item => item.id === (baseId || exerciseId));
+  if (!exercise || typeof message !== 'string' || !message.trim() || message.length > 2000 || typeof code !== 'string' || code.length > 12000) {
+    return res.status(400).json({ error: 'Question ou exercice invalide.' });
+  }
+  if (!process.env.GMI_API_KEY) return res.status(503).json({ error: 'Configure GMI_API_KEY sur le serveur pour utiliser le mentor.' });
+  try {
+    const reply = await codeLabCompletion([
+      { role: 'system', content: 'Tu es un mentor de programmation C. Réponds en français, de manière concise et pédagogique. Aide l’élève à résoudre son exercice sans donner directement la solution sauf s’il la demande. Le code est analysé sans être exécuté.' },
+      { role: 'user', content: JSON.stringify({ objective: typeof objective === 'string' ? objective.slice(0, 500) : exercise.objective, source: exercise.sourceCode, code, question: message }) },
+    ]);
+    res.json({ reply });
+  } catch (error) {
+    res.status(502).json({ error: error.message || 'Impossible de contacter GMI Cloud.' });
+  }
+});
+
+app.post('/api/code-lab/run', (req, res) => {
+  const { code, exerciseId, baseId } = req.body || {};
+  const exercise = linuxExercises.find(item => item.id === (baseId || exerciseId));
+  if (!exercise || typeof code !== 'string' || !code.trim() || code.length > 12000) {
+    return res.status(400).json({ error: 'Exercice inconnu ou code invalide.' });
+  }
+  const header = `#include <assert.h>\n#include <stdio.h>\nstruct list_head { struct list_head *next, *prev; };\n#define WRITE_ONCE(x, v) ((x) = (v))\nstatic inline void __list_del_entry(struct list_head *entry) { entry->prev->next = entry->next; entry->next->prev = entry->prev; }\nstatic inline void list_add(struct list_head *entry, struct list_head *head) { entry->next = head->next; entry->prev = head; head->next->prev = entry; head->next = entry; }\n`;
+  const checks = {
+    init: `int main(void) { struct list_head head = {0}; INIT_LIST_HEAD(&head); assert(head.next == &head && head.prev == &head); puts("Test réussi : la liste vide pointe vers elle-même."); return 0; }`,
+    delete: `int main(void) { struct list_head prev, next; prev.next = 0; next.prev = 0; __list_del(&prev, &next); assert(prev.next == &next && next.prev == &prev); puts("Test réussi : les deux voisins sont reliés."); return 0; }`,
+    move: `int main(void) { struct list_head a, b, item; a.next = &item; a.prev = &item; item.next = &a; item.prev = &a; b.next = &b; b.prev = &b; list_move(&item, &b); assert(a.next == &a && a.prev == &a && b.next == &item && b.prev == &item && item.next == &b && item.prev == &b); puts("Test réussi : l’entrée a changé de liste."); return 0; }`,
+  };
+  // Les variantes générées ont leur propre consigne : on compile sans leur appliquer
+  // à tort les tests de l'exercice intégré.
+  const generated = Boolean(baseId);
+  const program = `${header}\n${code}\n${generated ? 'int main(void) { return 0; }' : checks[exercise.id]}\n`;
+  const containerName = `quantum-code-${randomUUID()}`;
+  const runner = spawn('docker', ['run', '--rm', '-i', '--name', containerName, '--pull=never', '--network=none', '--read-only', '--tmpfs', '/tmp:rw,exec,nosuid,nodev,size=32m', '--cap-drop=ALL', '--security-opt=no-new-privileges', '--pids-limit=64', '--memory=256m', '--cpus=1', '--user=65534:65534', 'gcc:14', 'sh', '-c', 'cat > /tmp/exercise.c && gcc -std=c11 -Wall -Wextra -o /tmp/exercise /tmp/exercise.c && /tmp/exercise'], { stdio: ['pipe', 'pipe', 'pipe'] });
+  let output = '';
+  let finished = false;
+  const collect = chunk => { output = (output + chunk.toString()).slice(0, 12000); };
+  runner.stdout.on('data', collect);
+  runner.stderr.on('data', collect);
+  runner.stdin.on('error', () => {});
+  runner.stdin.end(program);
+  const timeout = setTimeout(() => {
+    if (finished) return;
+    const cleanup = spawn('docker', ['rm', '-f', containerName], { stdio: 'ignore' });
+    cleanup.on('error', () => {});
+    runner.kill('SIGKILL');
+    if (!res.headersSent) res.status(408).json({ error: 'Temps d’exécution dépassé.' });
+  }, 20000);
+  runner.on('error', () => {
+    finished = true; clearTimeout(timeout);
+    if (!res.headersSent) res.status(503).json({ error: 'Docker est nécessaire pour exécuter le code.' });
+  });
+  runner.on('close', exitCode => {
+    finished = true; clearTimeout(timeout);
+    if (res.headersSent) return;
+    if (output.includes('No such image') || output.includes('Unable to find image')) return res.status(503).json({ error: 'Installe l’image Docker gcc:14 pour exécuter le code.' });
+    return res.json({ success: exitCode === 0, compiledOnly: generated, output: output.trim() || (exitCode === 0 ? 'Compilation réussie.' : 'La compilation ou l’exécution a échoué.') });
+  });
 });
 
 // SPA Fallback
