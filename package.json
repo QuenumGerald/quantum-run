@@ -1,35 +1,24 @@
 {
-  "name": "quantum-run-opus-magnum",
-  "version": "2.0.0",
-  "description": "La Quête Alchimique du Code — Cockpit React & Material-UI propulsé par Express et Gemini (GMI)",
+  "name": "quantum-run-code-lab",
+  "version": "3.0.0",
+  "description": "Apprendre le code en explorant des projets open source avec GMI Cloud.",
   "main": "server.js",
   "type": "commonjs",
   "scripts": {
     "start": "node server.js",
     "build": "vite build",
-    "dev": "vite"
+    "dev": "vite",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
-    "@emotion/react": "^11.11.4",
-    "@emotion/styled": "^11.11.5",
-    "@mui/icons-material": "^5.15.20",
-    "@mui/material": "^5.15.20",
-    "@openai/apps-sdk-ui": "^0.2.2",
-    "autoprefixer": "^10.5.4",
-    "cors": "^2.8.5",
     "dotenv": "^17.4.2",
-    "express": "^4.19.2",
-    "postcss": "^8.5.28",
-    "postcss-import": "^15.0.0",
+    "express": "^4.22.3",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "tailwindcss": "^3.4.17"
+    "react-dom": "^18.3.1"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^4.3.1",
-    "vite": "^5.3.1"
+    "@vitejs/plugin-react": "^4.7.0",
+    "vite": "^6.4.6"
   },
-  "engines": {
-    "node": ">=18.0.0"
-  }
+  "engines": { "node": ">=18.0.0" }
 }

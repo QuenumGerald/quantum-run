@@ -1,4 +1,616 @@
-*{box-sizing:border-box}body{margin:0;background:#10131b;color:#e8eaf0;font-family:'DM Sans',sans-serif;font-size:14px}button,textarea{font:inherit}button{cursor:pointer}button:disabled{opacity:.6;cursor:wait}.topbar{height:68px;border-bottom:1px solid #292e3a;display:flex;align-items:center;justify-content:space-between;padding:0 36px;background:#141720}.brand{display:flex;align-items:center;gap:12px;font-size:16px}.brand-mark{display:grid;place-items:center;background:#9aef9f;color:#14251b;width:30px;height:30px;border-radius:8px;font-weight:700}.divider{height:22px;width:1px;background:#343947;margin:0 5px}.subbrand{color:#9299a8;font-size:14px}.top-meta,.side-heading,.eyebrow,.breadcrumb,.mentor-label{font:600 10px 'IBM Plex Mono',monospace;letter-spacing:.1em;color:#818a99}.layout{display:flex;min-height:calc(100vh - 68px)}.sidebar{width:242px;flex-shrink:0;padding:40px 18px;border-right:1px solid #292e3a;background:#141720}.side-heading{padding:0 12px}.project-selected{display:flex;align-items:center;gap:12px;margin-top:18px;background:#252d2b;border:1px solid #35443a;padding:13px;border-radius:8px}.project-icon{color:#a1e9a5;font-size:22px}.project-selected strong,.project-selected small{display:block}.project-selected small{font-size:11px;color:#939e9b;margin-top:5px}.lessons-heading{margin-top:42px}.lesson-selected{padding:16px 12px;color:#d9e3db;font-size:13px}.lesson-selected span{font:12px 'IBM Plex Mono';color:#97df9c;margin-right:10px}.workspace{width:min(1200px,100%);margin:0 auto;padding:43px 48px 80px}.breadcrumb span{color:#555f70;padding:0 8px}.page-title{display:flex;justify-content:space-between;align-items:center;margin:37px 0 30px}.eyebrow{color:#9aef9f}.eyebrow span{padding:0 5px;color:#666}h1{font-size:32px;letter-spacing:-.04em;margin:10px 0}h2{font-size:20px;line-height:1.35;letter-spacing:-.02em;margin:28px 0 16px}.page-title p,.instructions p,.feedback p{color:#a4aab7;line-height:1.75}.page-title p{margin:0}.level,.file-tag{border:1px solid #3c4651;border-radius:5px;color:#b8c2c8;padding:6px 9px;font:11px 'IBM Plex Mono'}.panels{display:grid;grid-template-columns:minmax(260px,.78fr) minmax(340px,1.22fr);gap:18px}.instructions,.editor-panel,.feedback{border:1px solid #303541;background:#191d27;border-radius:10px}.instructions{padding:25px}.panel-heading{font-weight:700;font-size:14px}.task{border-left:2px solid #96e5a0;background:#202b29;margin:25px 0 20px;padding:15px 16px}.task strong{color:#adf1b3}.task p{margin:6px 0 0}.instructions code{font:12px 'IBM Plex Mono';color:#b4edbc;background:#303b39;padding:2px 4px;border-radius:3px}.hint-button{border:0;background:none;color:#b3babf;padding:0;width:100%;text-align:left}.hint-button span{float:right}.hint{font-size:13px}.source{display:inline-block;color:#a8eeb0;margin-top:38px;text-decoration:none}.source-note{font-size:11px;margin:6px 0 0}.editor-panel{display:flex;flex-direction:column;min-height:440px;overflow:hidden}.editor-header,.editor-footer{padding:16px 20px;display:flex;align-items:center;justify-content:space-between;background:#1d212c}.editor-header{border-bottom:1px solid #303541;font:12px 'IBM Plex Mono'}.editor-header button{background:none;border:0;color:#a7afbb;font:12px 'DM Sans'}.file-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#a6e8aa;margin-right:8px}.file-tag{padding:3px 6px;font-size:10px;margin-left:8px}.editor{flex:1;min-height:300px;width:100%;resize:vertical;border:0;outline:0;background:#151923;color:#d4e5db;padding:25px;font:13px/1.9 'IBM Plex Mono',monospace;tab-size:4}.editor-footer{border-top:1px solid #303541;gap:12px}.editor-footer>span{font-size:11px;color:#848e9c}.review-button{border:0;border-radius:6px;background:#a0eca7;color:#15271a;padding:11px 15px;font-weight:700;font-size:12px}.review-button span{margin-left:10px}.feedback{margin-top:18px;padding:23px 25px}.feedback-top>div{display:flex;align-items:center;gap:11px}.mentor-icon{color:#9aef9f;font-size:20px}.mentor-label{margin-left:auto;font-size:9px}.feedback p{margin:12px 0 0;white-space:pre-wrap}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}@media(max-width:850px){.sidebar{display:none}.workspace{padding:30px 20px 60px}.panels{grid-template-columns:1fr}.topbar{padding:0 20px}.top-meta{display:none}.page-title{align-items:flex-start;gap:10px}.editor-panel{min-height:380px}h1{font-size:27px}}
-.lesson-button{display:block;width:100%;border:0;background:transparent;text-align:left;cursor:pointer}.lesson-button.active{background:#242a30;border-radius:6px;color:#a6e8aa}.generate-button{margin:12px;border:1px solid #46554b;border-radius:6px;background:transparent;color:#a6e8aa;padding:9px 10px;font-size:12px}
-.account-actions{display:flex;align-items:center;gap:20px}.account-button{border:1px solid #46554b;border-radius:6px;background:#242b29;color:#c5e8c9;padding:9px 14px}.account-panel{position:absolute;z-index:5;right:24px;top:60px;width:min(380px,calc(100% - 32px));background:#202631;border:1px solid #3b4651;border-radius:9px;padding:20px;box-shadow:0 12px 32px #0008}.account-panel p,.account-panel small{color:#aab3be;line-height:1.6}.account-panel input,.chat-form input,.mobile-exercises select{background:#121721;border:1px solid #3a424e;color:#eef3f1;border-radius:5px;padding:11px;min-width:0}.account-panel form{display:flex;gap:8px;flex-wrap:wrap}.account-panel form p{width:100%}.account-panel form input{flex:1}.chat-form{display:flex;gap:10px;margin-top:18px}.chat-form input{flex:1}.chat-messages p{border-top:1px solid #303541;padding-top:12px}.chat-messages strong{color:#b4edbc}.mobile-exercises{display:none}@media(max-width:850px){.mobile-exercises{display:flex;align-items:center;gap:8px;margin-bottom:16px}.mobile-exercises select{flex:1;width:40%}.mobile-exercises .generate-button{margin:0}}
-.editor-actions{display:flex;gap:8px}.run-button{border:1px solid #53675b;border-radius:6px;background:#293b31;color:#c7f5cb;padding:10px 12px;font-weight:700;font-size:12px}.console-output{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;margin:0;background:#10141c;border-top:1px solid #303541;padding:16px 20px;color:#c5d3c8;font:12px/1.6 'IBM Plex Mono',monospace}@media(max-width:600px){.editor-footer{flex-wrap:wrap}.editor-actions{width:100%}.editor-actions button{flex:1}}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #10131b;
+  color: #e8eaf0;
+  font-family: "DM Sans", sans-serif;
+  font-size: 14px;
+}
+button,
+textarea {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.topbar {
+  height: 68px;
+  border-bottom: 1px solid #292e3a;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 36px;
+  background: #141720;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 16px;
+}
+.brand-mark {
+  display: grid;
+  place-items: center;
+  background: #9aef9f;
+  color: #14251b;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  font-weight: 700;
+}
+.divider {
+  height: 22px;
+  width: 1px;
+  background: #343947;
+  margin: 0 5px;
+}
+.subbrand {
+  color: #9299a8;
+  font-size: 14px;
+}
+.top-meta,
+.side-heading,
+.eyebrow,
+.breadcrumb,
+.mentor-label {
+  font:
+    600 10px "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.1em;
+  color: #818a99;
+}
+.layout {
+  display: flex;
+  min-height: calc(100vh - 68px);
+}
+.sidebar {
+  width: 242px;
+  flex-shrink: 0;
+  padding: 40px 18px;
+  border-right: 1px solid #292e3a;
+  background: #141720;
+}
+.side-heading {
+  padding: 0 12px;
+}
+.project-selected {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  background: #252d2b;
+  border: 1px solid #35443a;
+  padding: 13px;
+  border-radius: 8px;
+}
+.project-icon {
+  color: #a1e9a5;
+  font-size: 22px;
+}
+.project-selected strong,
+.project-selected small {
+  display: block;
+}
+.project-selected small {
+  font-size: 11px;
+  color: #939e9b;
+  margin-top: 5px;
+}
+.lessons-heading {
+  margin-top: 42px;
+}
+.lesson-selected {
+  padding: 16px 12px;
+  color: #d9e3db;
+  font-size: 13px;
+}
+.lesson-selected span {
+  font: 12px "IBM Plex Mono";
+  color: #97df9c;
+  margin-right: 10px;
+}
+.workspace {
+  width: min(1200px, 100%);
+  margin: 0 auto;
+  padding: 43px 48px 80px;
+}
+.breadcrumb span {
+  color: #555f70;
+  padding: 0 8px;
+}
+.page-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 37px 0 30px;
+}
+.eyebrow {
+  color: #9aef9f;
+}
+.eyebrow span {
+  padding: 0 5px;
+  color: #666;
+}
+h1 {
+  font-size: 32px;
+  letter-spacing: -0.04em;
+  margin: 10px 0;
+}
+h2 {
+  font-size: 20px;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  margin: 28px 0 16px;
+}
+.page-title p,
+.instructions p,
+.feedback p {
+  color: #a4aab7;
+  line-height: 1.75;
+}
+.page-title p {
+  margin: 0;
+}
+.level,
+.file-tag {
+  border: 1px solid #3c4651;
+  border-radius: 5px;
+  color: #b8c2c8;
+  padding: 6px 9px;
+  font: 11px "IBM Plex Mono";
+}
+.panels {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.78fr) minmax(340px, 1.22fr);
+  gap: 18px;
+}
+.instructions,
+.editor-panel,
+.feedback {
+  border: 1px solid #303541;
+  background: #191d27;
+  border-radius: 10px;
+}
+.instructions {
+  padding: 25px;
+}
+.panel-heading {
+  font-weight: 700;
+  font-size: 14px;
+}
+.task {
+  border-left: 2px solid #96e5a0;
+  background: #202b29;
+  margin: 25px 0 20px;
+  padding: 15px 16px;
+}
+.task strong {
+  color: #adf1b3;
+}
+.task p {
+  margin: 6px 0 0;
+}
+.instructions code {
+  font: 12px "IBM Plex Mono";
+  color: #b4edbc;
+  background: #303b39;
+  padding: 2px 4px;
+  border-radius: 3px;
+}
+.hint-button {
+  border: 0;
+  background: none;
+  color: #b3babf;
+  padding: 0;
+  width: 100%;
+  text-align: left;
+}
+.hint-button span {
+  float: right;
+}
+.hint {
+  font-size: 13px;
+}
+.source {
+  display: inline-block;
+  color: #a8eeb0;
+  margin-top: 38px;
+  text-decoration: none;
+}
+.source-note {
+  font-size: 11px;
+  margin: 6px 0 0;
+}
+.editor-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 440px;
+  overflow: hidden;
+}
+.editor-header,
+.editor-footer {
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #1d212c;
+}
+.editor-header {
+  border-bottom: 1px solid #303541;
+  font: 12px "IBM Plex Mono";
+}
+.editor-header button {
+  background: none;
+  border: 0;
+  color: #a7afbb;
+  font: 12px "DM Sans";
+}
+.file-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #a6e8aa;
+  margin-right: 8px;
+}
+.file-tag {
+  padding: 3px 6px;
+  font-size: 10px;
+  margin-left: 8px;
+}
+.editor {
+  flex: 1;
+  min-height: 300px;
+  width: 100%;
+  resize: vertical;
+  border: 0;
+  outline: 0;
+  background: #151923;
+  color: #d4e5db;
+  padding: 25px;
+  font:
+    13px/1.9 "IBM Plex Mono",
+    monospace;
+  tab-size: 4;
+}
+.editor-footer {
+  border-top: 1px solid #303541;
+  gap: 12px;
+}
+.editor-footer > span {
+  font-size: 11px;
+  color: #848e9c;
+}
+.review-button {
+  border: 0;
+  border-radius: 6px;
+  background: #a0eca7;
+  color: #15271a;
+  padding: 11px 15px;
+  font-weight: 700;
+  font-size: 12px;
+}
+.review-button span {
+  margin-left: 10px;
+}
+.feedback {
+  margin-top: 18px;
+  padding: 23px 25px;
+}
+.feedback-top > div {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.mentor-icon {
+  color: #9aef9f;
+  font-size: 20px;
+}
+.mentor-label {
+  margin-left: auto;
+  font-size: 9px;
+}
+.feedback p {
+  margin: 12px 0 0;
+  white-space: pre-wrap;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+@media (max-width: 850px) {
+  .sidebar {
+    display: none;
+  }
+  .workspace {
+    padding: 30px 20px 60px;
+  }
+  .panels {
+    grid-template-columns: 1fr;
+  }
+  .topbar {
+    padding: 0 20px;
+  }
+  .top-meta {
+    display: none;
+  }
+  .page-title {
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .editor-panel {
+    min-height: 380px;
+  }
+  h1 {
+    font-size: 27px;
+  }
+}
+.lesson-button {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.lesson-button.active {
+  background: #242a30;
+  border-radius: 6px;
+  color: #a6e8aa;
+}
+.generate-button {
+  margin: 12px;
+  border: 1px solid #46554b;
+  border-radius: 6px;
+  background: transparent;
+  color: #a6e8aa;
+  padding: 9px 10px;
+  font-size: 12px;
+}
+.account-actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.account-button {
+  border: 1px solid #46554b;
+  border-radius: 6px;
+  background: #242b29;
+  color: #c5e8c9;
+  padding: 9px 14px;
+}
+.account-panel {
+  position: absolute;
+  z-index: 5;
+  right: 24px;
+  top: 60px;
+  width: min(380px, calc(100% - 32px));
+  background: #202631;
+  border: 1px solid #3b4651;
+  border-radius: 9px;
+  padding: 20px;
+  box-shadow: 0 12px 32px #0008;
+}
+.account-panel p,
+.account-panel small {
+  color: #aab3be;
+  line-height: 1.6;
+}
+.account-panel input,
+.chat-form input,
+.mobile-exercises select {
+  background: #121721;
+  border: 1px solid #3a424e;
+  color: #eef3f1;
+  border-radius: 5px;
+  padding: 11px;
+  min-width: 0;
+}
+.account-panel form {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.account-panel form p {
+  width: 100%;
+}
+.account-panel form input {
+  flex: 1;
+}
+.chat-form {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+.chat-form input {
+  flex: 1;
+}
+.chat-messages p {
+  border-top: 1px solid #303541;
+  padding-top: 12px;
+}
+.chat-messages strong {
+  color: #b4edbc;
+}
+.mobile-exercises {
+  display: none;
+}
+@media (max-width: 850px) {
+  .mobile-exercises {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .mobile-exercises select {
+    flex: 1;
+    width: 40%;
+  }
+  .mobile-exercises .generate-button {
+    margin: 0;
+  }
+}
+.editor-actions {
+  display: flex;
+  gap: 8px;
+}
+.run-button {
+  border: 1px solid #53675b;
+  border-radius: 6px;
+  background: #293b31;
+  color: #c7f5cb;
+  padding: 10px 12px;
+  font-weight: 700;
+  font-size: 12px;
+}
+.console-output {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 220px;
+  overflow: auto;
+  margin: 0;
+  background: #10141c;
+  border-top: 1px solid #303541;
+  padding: 16px 20px;
+  color: #c5d3c8;
+  font:
+    12px/1.6 "IBM Plex Mono",
+    monospace;
+}
+@media (max-width: 600px) {
+  .editor-footer {
+    flex-wrap: wrap;
+  }
+  .editor-actions {
+    width: 100%;
+  }
+  .editor-actions button {
+    flex: 1;
+  }
+}
+.course-progress {
+  margin: 22px 12px;
+  color: #a6b0bd;
+  font-size: 12px;
+}
+.course-progress progress {
+  display: block;
+  width: 100%;
+  height: 5px;
+  margin-top: 8px;
+  accent-color: #9aef9f;
+}
+.exercise-nav {
+  display: flex;
+  justify-content: flex-end;
+  gap: 14px;
+  margin: -12px 0 15px;
+}
+.exercise-nav button {
+  background: none;
+  border: 0;
+  color: #aab8ad;
+  font-size: 12px;
+  padding: 4px;
+}
+.exercise-nav button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.editor-links {
+  display: flex;
+  gap: 12px;
+}
+.account-panel code {
+  overflow-wrap: anywhere;
+}
+.sidebar {
+  overflow-y: auto;
+}
+.lessons-heading {
+  margin-top: 28px;
+}
+.code-area {
+  display: flex;
+  flex: 1;
+  min-height: 300px;
+  background: #151923;
+  overflow: hidden;
+}
+.line-gutter {
+  flex: 0 0 42px;
+  overflow: hidden;
+  text-align: right;
+  padding: 25px 10px 25px 0;
+  color: #697483;
+  font:
+    13px/1.9 "IBM Plex Mono",
+    monospace;
+  user-select: none;
+}
+.code-area .editor {
+  flex: 1;
+  min-width: 0;
+  min-height: 300px;
+  padding-left: 4px;
+  resize: vertical;
+  white-space: pre;
+}
+.code-tools {
+  display: flex;
+  gap: 6px;
+  padding: 8px 14px;
+  background: #1d212c;
+  border-top: 1px solid #303541;
+}
+.code-tools button {
+  min-width: 32px;
+  padding: 5px 8px;
+  border: 1px solid #3a424e;
+  border-radius: 4px;
+  background: #252b37;
+  color: #d4e5db;
+  font:
+    12px "IBM Plex Mono",
+    monospace;
+}
+.mobile-progress {
+  display: none;
+}
+@media (max-width: 850px) {
+  .mobile-progress {
+    display: block;
+    color: #9daaa6;
+    font-size: 12px;
+    margin: -12px 0 18px;
+  }
+}
+@media (max-width: 480px) {
+  .topbar .divider,
+  .topbar .subbrand {
+    display: none;
+  }
+  .brand strong,
+  .account-button {
+    white-space: nowrap;
+  }
+  .topbar {
+    gap: 12px;
+  }
+  .account-button {
+    padding: 9px 11px;
+  }
+}

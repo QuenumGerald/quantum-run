@@ -1,20 +1,48 @@
 # Quantum Run · Code Lab
 
-Parcours de programmation autour de code open source. Le premier parcours utilise des fonctions de `include/linux/list.h` du noyau Linux v6.12, dont la source et la licence GPL-2.0 sont indiquées dans l’interface.
+Application d’entraînement au code fondée sur des projets open source. Le premier parcours étudie six fonctions de listes chaînées du noyau Linux v6.12, en C. Chaque étape comporte un court cours, un exercice à compléter, un indice, une solution et un lien vers la source.
+
+L’éditeur exécute des tests C dans un conteneur Docker isolé. Un exercice réussi rapporte des points et prépare la suite. Le mentor GMI explique le code et répond aux questions. La progression se conserve dans le navigateur ou se synchronise avec un profil et son code personnel.
 
 ## Démarrage
 
-Prérequis : Node.js 18 ou plus récent et Docker pour exécuter les exercices C.
+Prérequis : Node.js 18 ou plus récent et Docker en cours d’exécution.
 
 ```sh
 npm ci
 docker pull gcc:14
+cp .env.example .env
+# Renseigner GMI_API_KEY dans .env
 npm run build
-GMI_API_KEY=... npm start
+npm start
 ```
 
-L’application est accessible sur `http://localhost:3000`. `GMI_MODEL` permet de choisir le modèle GMI. Sans clé, les trois exercices intégrés restent disponibles, mais les fonctions de correction et de conversation IA nécessitent GMI.
+L’application est accessible sur `http://localhost:3000`. Pour développer l’interface, démarrer également `npm run dev`, puis ouvrir le port indiqué par Vite.
 
-L’exécution lance un conteneur Docker sans réseau, avec des limites de ressources et sans accès en écriture au système de fichiers de l’hôte. Les trois exercices intégrés sont compilés et exécutés avec des tests. Les variantes générées sont compilées ; leur correction est effectuée par le mentor IA.
+`GMI_MODEL` choisit le modèle du mentor. `GMI_GENERATION_MODEL` choisit celui qui produit les exercices. Sans clé GMI, le parcours et la génération de variantes intégrées restent disponibles. Les appels au mentor nécessitent une clé.
 
-Les profils utilisent le système de synchronisation hérité de Quantum Run. Les données sont enregistrées dans `data_users.json` sur un serveur classique et dans `/tmp` sur les environnements éphémères. Ce système hérité par nom ou code de synchronisation n’est pas une authentification sécurisée et son stockage temporaire ne garantit pas la conservation des données après redémarrage.
+## Génération et exécution
+
+GMI produit un énoncé, un code de départ, une solution et des tests à partir d’une fonction Linux. Avant de proposer cet exercice, le serveur vérifie que la solution passe ses tests et que le code initial échoue. Si GMI est indisponible ou que la vérification échoue, l’application prépare une variante du parcours intégré. Les exercices générés et leurs tests sont sauvegardés sur le serveur pour rester utilisables après son redémarrage.
+
+Le code est compilé et exécuté dans un conteneur sans réseau, sans accès en écriture au système de fichiers de l’hôte, avec un utilisateur non privilégié et des limites de temps et de ressources. Les conteneurs nécessitent un serveur ayant accès à Docker et à l’image `gcc:14`. Les environnements serverless sans Docker ne peuvent pas exécuter les exercices.
+
+Les anciennes variantes enregistrées par une version précédente restent accessibles. Quand elles ne possèdent pas de tests, leur compilation et le retour du mentor restent disponibles.
+
+## Profils et données
+
+Un nouveau profil reçoit un code de synchronisation aléatoire : il est nécessaire pour retrouver le profil sur un autre appareil. Les anciens codes de Quantum Run restent utilisables. Le serveur stocke un condensat du code de synchronisation, pas le code en clair. Ce système convient à un usage personnel ; il ne remplace pas un service complet de gestion de comptes.
+
+Par défaut, les profils sont enregistrés dans `data/users.json` et les exercices générés dans `data/data_exercises.json`. Lors du premier accès, les anciens profils de `data_users.json` sont repris sans modifier ce fichier. `QUANTUM_USERS_FILE` et `QUANTUM_EXERCISES_FILE` permettent de les placer sur un volume persistant. En environnement éphémère, configurer un stockage persistant pour conserver les profils et les exercices générés.
+
+Le fichier `data_users.json` hérité contient des données de profils et figure dans l’historique Git d’origine. Avant toute publication du dépôt, préparer un dépôt distinct sans ces données ni cet historique.
+
+## Vérification
+
+```sh
+npm test
+```
+
+Les tests couvrent les profils, la génération, le mentor et l’exécution des six étapes et de leurs variantes. Les tests d’exécution nécessitent Docker et `gcc:14`. Ils sont signalés comme ignorés lorsque l’image n’est pas disponible.
+
+Les extraits du noyau sont adaptés de [`include/linux/list.h`](https://github.com/torvalds/linux/blob/v6.12/include/linux/list.h), sous licence GPL-2.0. Le texte de la licence figure dans `licenses/linux-GPL-2.0.txt`.
