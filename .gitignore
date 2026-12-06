@@ -4,3 +4,5 @@ node_modules
 dist
 data_exercises.json
 /data/
+
+/data_users.json

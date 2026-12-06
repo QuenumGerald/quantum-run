@@ -11,6 +11,9 @@ const {
 } = require("crypto");
 const { spawn } = require("child_process");
 const { exercises, holes, harness, publicExercise } = require("./exercises");
+const cloudStorage = require("./cloud-storage");
+const useCloudStorage = Boolean(process.env.VERCEL || process.env.OPENRUN_STORAGE === "blob");
+const asyncRoute = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -55,6 +58,13 @@ function saveUsers(users) {
   } finally {
     if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
   }
+}
+async function updateUsers(mutate) {
+  if (useCloudStorage) return cloudStorage.updateJson("openrun/users.json", mutate);
+  const users = loadUsers();
+  const result = mutate(users);
+  if (result.write) saveUsers(result.document);
+  return result.value;
 }
 function hashToken(token) {
   return createHash("sha256").update(token).digest("hex");
@@ -120,89 +130,43 @@ function mergeCodeLabProgress(previous, incoming) {
 }
 
 // Les codes de synchronisation sont des secrets : un nom seul ne donne pas accès à un compte existant.
-app.post("/api/auth/login", (req, res) => {
-  const identity =
-    typeof req.body?.username === "string" ? req.body.username.trim() : "";
-  if (!identity || identity.length > 200)
-    return res
-      .status(400)
-      .json({ error: "Saisis un nom ou un code de synchronisation valide." });
+app.post("/api/auth/login", async (req, res) => {
+  const identity = typeof req.body?.username === "string" ? req.body.username.trim() : "";
+  if (!identity || identity.length > 200) return res.status(400).json({ error: "Saisis un nom ou un code de synchronisation valide." });
+  const token = `QR-${randomBytes(24).toString("base64url")}`;
+  const userId = randomUUID();
   try {
-    const users = loadUsers();
-    const found = findUser(users, identity);
-    if (found) {
-      if (!found.syncHash) {
-        found.syncHash = hashToken(identity);
-        delete found.syncKey;
-        saveUsers(users);
+    const result = await updateUsers(users => {
+      const found = findUser(users, identity);
+      if (found) {
+        const needsMigration = !found.syncHash;
+        if (needsMigration) { found.syncHash = hashToken(identity); delete found.syncKey; }
+        return { write: needsMigration, document: users, value: { status: 200, body: { success: true, user: safeUser(found, identity) } } };
       }
-      return res.json({ success: true, user: safeUser(found, identity) });
-    }
-    if (identity.startsWith("QR-") || identity.includes("#"))
-      return res
-        .status(401)
-        .json({ error: "Code de synchronisation incorrect." });
-    if (identity.length > 40 || !/^[\p{L}\p{N} _.-]+$/u.test(identity))
-      return res
-        .status(400)
-        .json({ error: "Utilise un nom de 40 caractères maximum." });
-    if (
-      Object.values(users).some(
-        (user) => user.username?.toLowerCase() === identity.toLowerCase(),
-      )
-    )
-      return res.status(409).json({
-        error: "Ce nom existe déjà. Utilise son code de synchronisation.",
-      });
-    const token = `QR-${randomBytes(24).toString("base64url")}`;
-    const user = {
-      username: identity,
-      syncHash: hashToken(token),
-      createdAt: new Date().toISOString(),
-      codeLabProgress: null,
-    };
-    users[randomUUID()] = user;
-    saveUsers(users);
-    return res.json({ success: true, user: safeUser(user, token) });
-  } catch (error) {
-    console.error("Erreur de stockage des profils", error.message);
-    return res.status(500).json({ error: "Impossible d’accéder aux profils." });
-  }
+      if (identity.startsWith("QR-") || identity.includes("#")) return { write: false, value: { status: 401, body: { error: "Code de synchronisation incorrect." } } };
+      if (identity.length > 40 || !/^[\p{L}\p{N} _.-]+$/u.test(identity)) return { write: false, value: { status: 400, body: { error: "Utilise un nom de 40 caractères maximum." } } };
+      if (Object.values(users).some(user => user.username?.toLowerCase() === identity.toLowerCase())) return { write: false, value: { status: 409, body: { error: "Ce nom existe déjà. Utilise son code de synchronisation." } } };
+      const user = { username: identity, syncHash: hashToken(token), createdAt: new Date().toISOString(), codeLabProgress: null };
+      users[userId] = user;
+      return { write: true, document: users, value: { status: 200, body: { success: true, user: safeUser(user, token) } } };
+    });
+    return res.status(result.status).json(result.body);
+  } catch (error) { console.error("Erreur de stockage des profils", error.message); return res.status(500).json({ error: "Impossible d’accéder aux profils." }); }
 });
-app.post("/api/user/save-progress", (req, res) => {
+app.post("/api/user/save-progress", async (req, res) => {
   const { username, codeLabProgress } = req.body || {};
-  if (typeof username !== "string")
-    return res.status(401).json({ error: "Code de synchronisation requis." });
-  if (
-    !codeLabProgress ||
-    typeof codeLabProgress !== "object" ||
-    !Array.isArray(codeLabProgress.exercises) ||
-    !Array.isArray(codeLabProgress.completed) ||
-    typeof codeLabProgress.codes !== "object" ||
-    codeLabProgress.exercises.length > 1000 ||
-    codeLabProgress.completed.length > 1000
-  )
-    return res.status(400).json({ error: "Progression invalide." });
+  if (typeof username !== "string") return res.status(401).json({ error: "Code de synchronisation requis." });
+  if (!codeLabProgress || typeof codeLabProgress !== "object" || !Array.isArray(codeLabProgress.exercises) || !Array.isArray(codeLabProgress.completed) || typeof codeLabProgress.codes !== "object" || codeLabProgress.exercises.length > 1000 || codeLabProgress.completed.length > 1000) return res.status(400).json({ error: "Progression invalide." });
   try {
-    const users = loadUsers();
-    const user = findUser(users, username);
-    if (!user)
-      return res
-        .status(401)
-        .json({ error: "Code de synchronisation incorrect." });
-    user.codeLabProgress = mergeCodeLabProgress(
-      user.codeLabProgress,
-      codeLabProgress,
-    );
-    user.updatedAt = new Date().toISOString();
-    saveUsers(users);
-    return res.json({ success: true });
-  } catch (error) {
-    console.error("Erreur de sauvegarde", error.message);
-    return res
-      .status(500)
-      .json({ error: "Impossible de sauvegarder la progression." });
-  }
+    const result = await updateUsers(users => {
+      const user = findUser(users, username);
+      if (!user) return { write: false, value: { status: 401, body: { error: "Code de synchronisation incorrect." } } };
+      user.codeLabProgress = mergeCodeLabProgress(user.codeLabProgress, codeLabProgress);
+      user.updatedAt = new Date().toISOString();
+      return { write: true, document: users, value: { status: 200, body: { success: true } } };
+    });
+    return res.status(result.status).json(result.body);
+  } catch (error) { console.error("Erreur de sauvegarde", error.message); return res.status(500).json({ error: "Impossible de sauvegarder la progression." }); }
 });
 
 function loadGenerated() {
@@ -223,20 +187,22 @@ function saveGenerated(generated) {
     if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
   }
 }
-function getExercise(id) {
-  const builtIn = exercises.find((exercise) => exercise.id === id);
+async function getExercise(id) {
+  const builtIn = exercises.find(exercise => exercise.id === id);
   if (builtIn) return builtIn;
-  try {
-    return loadGenerated()[id];
-  } catch (error) {
-    console.error("Erreur de lecture des exercices générés:", error.message);
-    return undefined;
+  if (useCloudStorage) {
+    if (typeof id !== "string" || !/^[a-f0-9-]{36}$/i.test(id)) return undefined;
+    const result = await cloudStorage.readJson(`openrun/exercises/${id}.json`);
+    return result.value || undefined;
   }
+  return loadGenerated()[id];
 }
-function resolveExercise(id, baseId, variantVersion) {
-  return (
-    getExercise(id) || (variantVersion === 3 ? undefined : getExercise(baseId))
-  );
+async function resolveExercise(id, baseId, variantVersion) {
+  return (await getExercise(id)) || (variantVersion === 3 ? undefined : await getExercise(baseId));
+}
+async function storeGenerated(candidate) {
+  if (useCloudStorage) return cloudStorage.writeJson(`openrun/exercises/${candidate.id}.json`, candidate, null);
+  const generated = loadGenerated(); generated[candidate.id] = candidate; saveGenerated(generated);
 }
 async function codeLabCompletion(
   messages,
@@ -252,7 +218,7 @@ async function codeLabCompletion(
         "Content-Type": "application/json",
         Authorization: `Bearer ${process.env.GMI_API_KEY}`,
       },
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.timeout(process.env.VERCEL ? 20000 : 30000),
       body: JSON.stringify({
         model:
           model ||
@@ -282,11 +248,11 @@ function parseJson(content) {
 app.get("/api/code-lab/exercises", (req, res) =>
   res.json({ exercises: exercises.map(publicExercise) }),
 );
-app.get("/api/code-lab/solution/:id", (req, res) => {
-  const exercise = getExercise(req.params.id);
+app.get("/api/code-lab/solution/:id", asyncRoute(async (req, res) => {
+  const exercise = await getExercise(req.params.id);
   if (!exercise) return res.status(404).json({ error: "Exercice inconnu." });
   res.json({ solution: exercise.solution });
-});
+}));
 app.post("/api/code-lab/generate", async (req, res) => {
   const previous = exercises.findIndex(
     (item) => item.id === (req.body?.previousBaseId || req.body?.previousId),
@@ -423,9 +389,7 @@ app.post("/api/code-lab/generate", async (req, res) => {
           throw new Error(
             "Le code initial ne produit pas un exercice vérifiable.",
           );
-        const generated = loadGenerated();
-        generated[candidate.id] = candidate;
-        saveGenerated(generated);
+        await storeGenerated(candidate);
         return res.json({
           exercise: publicExercise(candidate),
           source: "GMI Cloud",
@@ -439,10 +403,10 @@ app.post("/api/code-lab/generate", async (req, res) => {
   }
   return res.json({ exercise, source: "Parcours intégré" });
 });
-app.post("/api/code-lab/review", async (req, res) => {
+app.post("/api/code-lab/review", asyncRoute(async (req, res) => {
   const { code, exerciseId, baseId, objective, legacy, variantVersion } =
     req.body || {};
-  const exercise = resolveExercise(exerciseId, baseId, variantVersion);
+  const exercise = await resolveExercise(exerciseId, baseId, variantVersion);
   if (
     !exercise ||
     typeof code !== "string" ||
@@ -494,10 +458,10 @@ app.post("/api/code-lab/review", async (req, res) => {
       .status(502)
       .json({ error: error.message || "Impossible de contacter GMI Cloud." });
   }
-});
-app.post("/api/code-lab/chat", async (req, res) => {
+}));
+app.post("/api/code-lab/chat", asyncRoute(async (req, res) => {
   const { message, code, baseId, exerciseId, variantVersion } = req.body || {};
-  const exercise = resolveExercise(exerciseId, baseId, variantVersion);
+  const exercise = await resolveExercise(exerciseId, baseId, variantVersion);
   if (
     !exercise ||
     typeof message !== "string" ||
@@ -534,9 +498,27 @@ app.post("/api/code-lab/chat", async (req, res) => {
       .status(502)
       .json({ error: error.message || "Impossible de contacter GMI Cloud." });
   }
-});
+}));
 
 let activeRuns = 0;
+async function runVercelSandbox(program) {
+  if (!process.env.OPENRUN_SANDBOX_SNAPSHOT) return { status: 503, error: "L’environnement de compilation n’est pas configuré." };
+  let sandbox;
+  try {
+    const { Sandbox } = await import("@vercel/sandbox");
+    sandbox = await Sandbox.create({ source: { type: "snapshot", snapshotId: process.env.OPENRUN_SANDBOX_SNAPSHOT }, region: "cdg1", networkPolicy: "deny-all", persistent: false, resources: { vcpus: 1 }, timeout: 30000 });
+    await sandbox.writeFiles([{ path: "exercise.c", content: Buffer.from(program) }]);
+    const script = 'set +e; ulimit -f 64; ulimit -v 262144; timeout -k 1 8 gcc -std=c11 -Wall -Wextra -o /tmp/openrun-exercise /vercel/sandbox/exercise.c > /tmp/openrun-output 2>&1; status=$?; if [ "$status" -eq 0 ]; then timeout -k 1 5 /tmp/openrun-exercise >> /tmp/openrun-output 2>&1; status=$?; fi; head -c 12000 /tmp/openrun-output; exit "$status"';
+    const result = await sandbox.runCommand({ cmd: "sh", args: ["-c", script] });
+    const output = `${await result.stdout()}${await result.stderr()}`.slice(0, 12000).trim();
+    return { status: 200, success: result.exitCode === 0, output: output || (result.exitCode === 0 ? "Tests réussis." : "La compilation ou l’exécution a échoué.") };
+  } catch (error) {
+    console.error("Erreur sandbox Vercel", error.message);
+    return { status: 503, error: "L’environnement de compilation est temporairement indisponible." };
+  } finally {
+    if (sandbox) await sandbox.stop().catch(() => {});
+  }
+}
 function runSandbox(exercise, code, test, response) {
   if (activeRuns >= 4)
     return Promise.resolve({
@@ -545,6 +527,9 @@ function runSandbox(exercise, code, test, response) {
     });
   activeRuns += 1;
   const program = `${harness(exercise)}\n${code}\n${test}\n`;
+  if (process.env.VERCEL || process.env.OPENRUN_RUNNER === "vercel") {
+    return runVercelSandbox(program).finally(() => { activeRuns -= 1; });
+  }
   const name = `quantum-code-${randomUUID()}`;
   return new Promise((resolve) => {
     const runner = spawn(
@@ -637,9 +622,9 @@ function runSandbox(exercise, code, test, response) {
     });
   });
 }
-app.post("/api/code-lab/run", async (req, res) => {
+app.post("/api/code-lab/run", asyncRoute(async (req, res) => {
   const { code, exerciseId, baseId, legacy, variantVersion } = req.body || {};
-  const exercise = resolveExercise(exerciseId, baseId, variantVersion);
+  const exercise = await resolveExercise(exerciseId, baseId, variantVersion);
   if (
     !exercise ||
     typeof code !== "string" ||
@@ -661,6 +646,23 @@ app.post("/api/code-lab/run", async (req, res) => {
           output: result.output,
         },
   );
+}));
+// Provisioning temporaire limité aux previews authentifiées du projet.
+app.get("/api/internal/snapshot", async (req, res) => {
+  const expected = process.env.OPENRUN_BOOTSTRAP_TOKEN;
+  const supplied = typeof req.query.token === "string" ? req.query.token : "";
+  if (process.env.VERCEL_ENV !== "preview" || !expected || supplied.length !== expected.length || !timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))) return res.status(404).end();
+  let sandbox;
+  try {
+    const { Sandbox } = await import("@vercel/sandbox");
+    sandbox = await Sandbox.create({ source: { type: "snapshot", snapshotId: process.env.OPENRUN_SANDBOX_SNAPSHOT }, region: "cdg1", networkPolicy: "deny-all", persistent: false, resources: { vcpus: 1 }, timeout: 60000 });
+    const snapshot = await sandbox.snapshot({ expiration: 0 });
+    sandbox = null;
+    res.json({ snapshotId: snapshot.snapshotId });
+  } catch (error) {
+    console.error("Création de l’image permanente", error.message);
+    res.status(500).json({ error: "Impossible de créer l’image permanente." });
+  } finally { if (sandbox) await sandbox.stop().catch(() => {}); }
 });
 app.get("/api/health", (req, res) =>
   res.json({ status: "ok", hasGmiKey: Boolean(process.env.GMI_API_KEY) }),
@@ -672,6 +674,10 @@ app.get("*", (req, res, next) => {
   return res
     .status(503)
     .send("L’application doit être compilée avec npm run build.");
+});
+app.use((error, req, res, next) => {
+  console.error("Erreur du service", error.message);
+  if (!res.headersSent) res.status(500).json({ error: "Le service est temporairement indisponible." });
 });
 if (require.main === module)
   app.listen(PORT, "0.0.0.0", () =>
