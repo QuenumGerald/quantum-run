@@ -647,23 +647,6 @@ app.post("/api/code-lab/run", asyncRoute(async (req, res) => {
         },
   );
 }));
-// Provisioning temporaire limité aux previews authentifiées du projet.
-app.get("/api/internal/snapshot", async (req, res) => {
-  const expected = process.env.OPENRUN_BOOTSTRAP_TOKEN;
-  const supplied = typeof req.query.token === "string" ? req.query.token : "";
-  if (!expected || supplied.length !== expected.length || !timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))) return res.status(404).end();
-  let sandbox;
-  try {
-    const { Sandbox } = await import("@vercel/sandbox");
-    sandbox = await Sandbox.create({ source: { type: "snapshot", snapshotId: process.env.OPENRUN_SANDBOX_SNAPSHOT }, region: "cdg1", networkPolicy: "deny-all", persistent: false, resources: { vcpus: 1 }, timeout: 60000 });
-    const snapshot = await sandbox.snapshot({ expiration: 0 });
-    sandbox = null;
-    res.json({ snapshotId: snapshot.snapshotId });
-  } catch (error) {
-    console.error("Création de l’image permanente", error.message);
-    res.status(500).json({ error: "Impossible de créer l’image permanente." });
-  } finally { if (sandbox) await sandbox.stop().catch(() => {}); }
-});
 app.get("/api/health", (req, res) =>
   res.json({ status: "ok", hasGmiKey: Boolean(process.env.GMI_API_KEY) }),
 );

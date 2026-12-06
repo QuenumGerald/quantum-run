@@ -48,3 +48,7 @@ npm test
 Les tests couvrent les profils, la génération, le mentor et l’exécution des six étapes et de leurs variantes. Les tests d’exécution nécessitent Docker et `gcc:14`. Ils sont signalés comme ignorés lorsque l’image n’est pas disponible.
 
 Les extraits du noyau sont adaptés de [`include/linux/list.h`](https://github.com/torvalds/linux/blob/v6.12/include/linux/list.h), sous licence GPL-2.0. Le texte de la licence figure dans `licenses/linux-GPL-2.0.txt`.
+
+## Déploiement Vercel
+
+Le projet utilise un stockage Vercel Blob privé pour les comptes et les exercices générés et Vercel Sandbox pour compiler et exécuter le code C dans une microVM sans accès réseau. Associer un store Blob privé au projet, activer les jetons OIDC et définir `GMI_API_KEY`, `GMI_MODEL`, `GMI_GENERATION_MODEL` et `OPENRUN_SANDBOX_SNAPSHOT` dans les variables du projet. Le snapshot doit contenir GCC et être disponible en région `cdg1`. Les ressources Vercel et les appels GMI sont soumis aux quotas et à la facturation des services.
