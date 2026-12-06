@@ -651,7 +651,7 @@ app.post("/api/code-lab/run", asyncRoute(async (req, res) => {
 app.get("/api/internal/snapshot", async (req, res) => {
   const expected = process.env.OPENRUN_BOOTSTRAP_TOKEN;
   const supplied = typeof req.query.token === "string" ? req.query.token : "";
-  if (process.env.VERCEL_ENV !== "preview" || !expected || supplied.length !== expected.length || !timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))) return res.status(404).end();
+  if (!expected || supplied.length !== expected.length || !timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))) return res.status(404).end();
   let sandbox;
   try {
     const { Sandbox } = await import("@vercel/sandbox");
