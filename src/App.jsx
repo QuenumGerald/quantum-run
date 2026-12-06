@@ -479,7 +479,7 @@ export default function App() {
     <div className="app-shell">
       <header className="topbar">
         <div className="brand">
-          <span className="brand-mark">Q</span>
+          <span className="brand-mark" aria-hidden="true">&gt;_</span>
           <strong>OpenRun</strong>
           <span className="divider" />
           <span className="subbrand">Code Lab</span>
@@ -821,7 +821,7 @@ export default function App() {
                     disabled={loading}
                   >
                     {loading ? "Analyse en cours…" : "Demander un retour"}{" "}
-                    <span>→</span>
+
                   </button>
                 </div>
               </div>
