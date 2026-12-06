@@ -507,8 +507,8 @@ async function runVercelSandbox(program) {
   try {
     const { Sandbox } = await import("@vercel/sandbox");
     sandbox = await Sandbox.create({ source: { type: "snapshot", snapshotId: process.env.OPENRUN_SANDBOX_SNAPSHOT }, region: "cdg1", networkPolicy: "deny-all", persistent: false, resources: { vcpus: 1 }, timeout: 30000 });
-    await sandbox.writeFiles([{ path: "exercise.c", content: Buffer.from(program) }]);
-    const script = 'set +e; ulimit -f 64; ulimit -v 262144; timeout -k 1 8 gcc -std=c11 -Wall -Wextra -o /tmp/openrun-exercise /vercel/sandbox/exercise.c > /tmp/openrun-output 2>&1; status=$?; if [ "$status" -eq 0 ]; then timeout -k 1 5 /tmp/openrun-exercise >> /tmp/openrun-output 2>&1; status=$?; fi; head -c 12000 /tmp/openrun-output; exit "$status"';
+    await sandbox.writeFiles([{ path: "/tmp/openrun-exercise.c", content: Buffer.from(program) }]);
+    const script = 'set +e; ulimit -f 64; ulimit -v 262144; timeout -k 1 8 gcc -std=c11 -Wall -Wextra -o /tmp/openrun-exercise /tmp/openrun-exercise.c > /tmp/openrun-output 2>&1; status=$?; if [ "$status" -eq 0 ]; then timeout -k 1 5 /tmp/openrun-exercise >> /tmp/openrun-output 2>&1; status=$?; fi; head -c 12000 /tmp/openrun-output; exit "$status"';
     const result = await sandbox.runCommand({ cmd: "sh", args: ["-c", script] });
     const output = `${await result.stdout()}${await result.stderr()}`.slice(0, 12000).trim();
     return { status: 200, success: result.exitCode === 0, output: output || (result.exitCode === 0 ? "Tests réussis." : "La compilation ou l’exécution a échoué.") };
