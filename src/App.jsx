@@ -480,7 +480,7 @@ export default function App() {
       <header className="topbar">
         <div className="brand">
           <span className="brand-mark">Q</span>
-          <strong>Quantum Run</strong>
+          <strong>OpenRun</strong>
           <span className="divider" />
           <span className="subbrand">Code Lab</span>
         </div>

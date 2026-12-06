@@ -675,6 +675,6 @@ app.get("*", (req, res, next) => {
 });
 if (require.main === module)
   app.listen(PORT, "0.0.0.0", () =>
-    console.log(`Quantum Run écoute sur le port ${PORT}`),
+    console.log(`OpenRun écoute sur le port ${PORT}`),
   );
 module.exports = app;

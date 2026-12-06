@@ -1,5 +1,5 @@
 {
-  "name": "quantum-run-code-lab",
+  "name": "openrun-code-lab",
   "version": "3.0.0",
   "description": "Apprendre le code en explorant des projets open source avec GMI Cloud.",
   "main": "server.js",
@@ -20,5 +20,7 @@
     "@vitejs/plugin-react": "^4.7.0",
     "vite": "^6.4.6"
   },
-  "engines": { "node": ">=18.0.0" }
+  "engines": {
+    "node": ">=18.0.0"
+  }
 }

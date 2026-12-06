@@ -1,4 +1,4 @@
-# Quantum Run · Code Lab
+# OpenRun · Code Lab
 
 Application d’entraînement au code fondée sur des projets open source. Le premier parcours étudie six fonctions de listes chaînées du noyau Linux v6.12, en C. Chaque étape comporte un court cours, un exercice à compléter, un indice, une solution et un lien vers la source.
 
